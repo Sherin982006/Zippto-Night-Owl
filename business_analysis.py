@@ -69,9 +69,12 @@ q3 = """
 SELECT
     ROUND(
         100.0 * SUM(
-            CASE WHEN CAST(
-                strftime('%H', created_at_ist) AS INTEGER
-            ) BETWEEN 0 AND 3 THEN 1 ELSE 0 END
+            CASE
+                WHEN CAST(SUBSTR(created_at_ist, 12, 2) AS INTEGER)
+                     BETWEEN 0 AND 3
+                THEN 1
+                ELSE 0
+            END
         ) / COUNT(*), 2
     ) AS night_order_percentage
 FROM delivered_orders
@@ -80,8 +83,6 @@ WHERE created_at_ist >= '2026-09-28';
 
 print("\nQ3. NIGHT ORDER PERCENTAGE")
 print(pd.read_sql_query(q3, connection))
-
-
 
 
 # Q4: Average order value
@@ -154,7 +155,7 @@ WITH RECURSIVE calendar(night_date) AS (
     SELECT DATE(night_date, '+1 day')
     FROM calendar
     WHERE night_date < (
-        SELECT DATE(MAX(created_at_ist))
+        SELECT SUBSTR(MAX(created_at_ist), 1, 10)
         FROM delivered_orders
     )
 ),
@@ -174,16 +175,14 @@ order_costs AS (
         (0.22 * (gmv - discount) + delivery_fee)
         AS net_revenue,
 
-        CASE
-            WHEN period = 'Night' THEN 58.0
-            ELSE (
-                SELECT rider_cost_per_order
-                FROM cost_rider_by_hour
-                WHERE hour = CAST(
-                    strftime('%H', created_at_ist) AS INTEGER
-                )
+        (
+            SELECT rider_cost_per_order
+            FROM cost_rider_by_hour
+            WHERE hour = CAST(
+                SUBSTR(delivered_orders.created_at_ist, 12, 2)
+                AS INTEGER
             )
-        END AS rider_cost,
+        ) AS rider_cost,
 
         7.0 AS packaging_cost
 
@@ -241,7 +240,7 @@ WITH RECURSIVE calendar(night_date) AS (
     SELECT DATE(night_date, '+1 day')
     FROM calendar
     WHERE night_date < (
-        SELECT DATE(MAX(created_at_ist))
+        SELECT SUBSTR(MAX(created_at_ist), 1, 10)
         FROM delivered_orders
     )
 ),
@@ -272,7 +271,8 @@ night_orders AS (
                 SELECT rider_cost_per_order
                 FROM cost_rider_by_hour
                 WHERE hour = CAST(
-                    strftime('%H', created_at_ist) AS INTEGER
+                    SUBSTR(created_at_ist, 12, 2)
+                    AS INTEGER
                 )
             )
         ) AS rider_cost,
